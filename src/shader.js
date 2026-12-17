@@ -32,7 +32,7 @@ vec3 skyAnime(vec3 dir){
   c = mix(c, top, smoothstep(0.30, 0.85, y));
   c = mix(c, vec3(0.80,0.50,0.62), smoothstep(0.0, -0.35, y));
   float m = max(dot(normalize(dir), uMoonDir), 0.0);
-  c += vec3(1.0,0.86,0.62) * (pow(m, 40.0) * 0.55 + pow(m, 6.0) * 0.12);
+  c += vec3(1.0,0.84,0.62) * (pow(m, 90.0) * 0.32 + pow(m, 8.0) * 0.08);
   return c;
 }
 vec3 fogColor(vec3 dir, float cm){ vec3 a = skyAnime(normalize(vec3(dir.x, clamp(dir.y, -0.02, 0.06), dir.z))); return mix(vec3(1.0), a, cm); }

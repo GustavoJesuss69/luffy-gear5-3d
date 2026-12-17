@@ -1,0 +1,34 @@
+import puppeteer from 'puppeteer-core';
+import fs from 'fs';
+const url = process.argv[2] || 'https://gustavojesuss69.github.io/luffy-gear5-3d/';
+const out = process.argv[3] || '/workspace/luffy-gear5-3d/qa/live';
+const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: 'new', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-webgl', '--window-size=1280,720'], defaultViewport: { width: 1280, height: 720 } });
+const page = await browser.newPage();
+const errs = [];
+page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
+page.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
+page.on('requestfailed', (r) => errs.push('requestfailed: ' + r.url()));
+const resp = await page.goto(url, { waitUntil: 'networkidle0', timeout: 120000 });
+console.log('HTTP', resp.status());
+await page.waitForFunction('window.__ready === true', { timeout: 60000 });
+const gl = await page.evaluate(() => { const c = document.getElementById('c'); const g = c.getContext('webgl2'); return { w: c.width, h: c.height, webgl2: !!g, err: g ? g.getError() : -1 }; });
+console.log('canvas', JSON.stringify(gl));
+await new Promise((r) => setTimeout(r, 2500));
+await page.screenshot({ path: out + '_1_tour.png' });
+// drag to take over + orbit
+await page.mouse.move(640, 400); await page.mouse.down(); for (let i = 0; i < 20; i++) { await page.mouse.move(640 + i * 15, 400 + i * 2); await new Promise((r) => setTimeout(r, 30)); } await page.mouse.up();
+await new Promise((r) => setTimeout(r, 1200));
+const camA = await page.evaluate(() => document.getElementById('bFree').classList.contains('on'));
+await page.screenshot({ path: out + '_2_drag.png' });
+await page.click('#bColor'); await new Promise((r) => setTimeout(r, 3500));
+await page.screenshot({ path: out + '_3_color.png' });
+await page.keyboard.down('w'); await new Promise((r) => setTimeout(r, 900)); await page.keyboard.up('w'); await new Promise((r) => setTimeout(r, 600));
+await page.screenshot({ path: out + '_4_wasd.png' });
+await page.click('#bManga'); await new Promise((r) => setTimeout(r, 3500));
+await page.screenshot({ path: out + '_5_manga.png' });
+const colorOn = await page.evaluate(() => document.getElementById('bManga').classList.contains('on'));
+// blank check via pixel sampling of screenshots
+const sample = async () => page.evaluate(() => { const c = document.getElementById('c'); const t = document.createElement('canvas'); t.width = 64; t.height = 36; const x = t.getContext('2d'); x.drawImage(c, 0, 0, 64, 36); const d = x.getImageData(0, 0, 64, 36).data; let mn = 255, mx = 0; for (let i = 0; i < d.length; i += 4) { const v = d[i]; mn = Math.min(mn, v); mx = Math.max(mx, v); } return mx - mn; });
+console.log('freeModeAfterDrag', camA, 'mangaButtonOn', colorOn);
+console.log('errors', errs.length, JSON.stringify(errs.slice(0, 5)));
+await browser.close();

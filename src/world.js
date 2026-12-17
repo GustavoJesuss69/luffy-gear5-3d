@@ -40,6 +40,8 @@ function fixWinding(g) { return g; }
 
 export function buildWorld(camPts = []) {
   const clear = (x, y, z, rad) => { for (const p of camPts) { const dx = p.x - x, dy = p.y - y, dz = p.z - z; if (dx * dx + dy * dy + dz * dz < rad * rad) return false; } return true; };
+  const heroCam = new THREE.Vector3(1.1, 1.5, 3.0);
+  const moonFree = (x, y, z, rad) => { const d = new THREE.Vector3(x, y, z).sub(heroCam); const dist = d.length(); d.normalize(); const ang = Math.atan(rad / dist); const head = new THREE.Vector3(-1.1, 1.0, -3.0).normalize(); return Math.acos(Math.min(1, d.dot(U.uMoonDir.value))) > 0.13 + ang && Math.acos(Math.min(1, d.dot(head))) > 0.32 + ang; };
   const ringClear = (r, y, rad) => { for (const p of camPts) { if (Math.abs(Math.hypot(p.x, p.z) - r) < rad && Math.abs(p.y - y) < rad) return false; } return true; };
   const world = new THREE.Group();
   const anim = [];
@@ -94,8 +96,8 @@ export function buildWorld(camPts = []) {
     if (R() > 0.45) { const gm = new THREE.Mesh(fixWinding(mesaGeo(400 + i, rt * 0.95, 0.6, { segs: 30, topRings: 3, sideRings: 2, taper: 0.97 })), grassM); gm.position.set(m.position.x, top + 0.25, m.position.z); gm.rotation.y = m.rotation.y; world.add(gm); }
   }
   // floating islands (inverted spikes)
-  for (let i = 0; i < 16; i++) {
-    const a = R() * Math.PI * 2, rr = 26 + R() * 110; const rt = 1.6 + R() * 5; const y = 6 + R() * 34;
+  for (let i = 0, tries = 0; i < 16 && tries < 200; tries++) {
+    const a = R() * Math.PI * 2, rr = 26 + R() * 110; const rt = 1.6 + R() * 5; const y = 6 + R() * 34; if (!moonFree(Math.cos(a) * rr, y, Math.sin(a) * rr, rt * 2.5)) continue; i++;
     const g = fixWinding(mesaGeo(600 + i, rt, rt * (1.8 + R()), { segs: 22, topRings: 3, sideRings: 8, taper: 0.08 }));
     const m = new THREE.Mesh(g, i % 2 ? rockSide : rockDark); withOutline(m, 2.0, 0.6); m.position.set(Math.cos(a) * rr, y, Math.sin(a) * rr); world.add(m);
     const gm = new THREE.Mesh(fixWinding(mesaGeo(700 + i, rt * 0.97, 0.35, { segs: 22, topRings: 2, sideRings: 2, taper: 0.97 })), grassM); gm.position.copy(m.position); gm.position.y += 0.15; world.add(gm);
@@ -103,7 +105,7 @@ export function buildWorld(camPts = []) {
   }
   // floating rubble near the hero (gear 5 aura)
   const rub = new THREE.InstancedMesh(chunkG, rockSide, 46); const rubData = [];
-  for (let i = 0; i < 400 && rubData.length < 30; i++) { const d = { a: R() * Math.PI * 2, r: 2.0 + R() * 9, y: 0.6 + R() * 7, s: 0.05 + Math.pow(R(), 2) * 0.3, sp: 0.15 + R() * 0.3, ph: R() * 6, rx: R() * 6 }; if (d.r < 3.5 && d.y < 2.6) continue; if (!ringClear(d.r, d.y, 1.3 + d.s * 2)) continue; rubData.push(d); }
+  for (let i = 0; i < 400 && rubData.length < 30; i++) { const d = { a: R() * Math.PI * 2, r: 2.0 + R() * 9, y: 0.6 + R() * 7, s: 0.05 + Math.pow(R(), 2) * 0.3, sp: 0.15 + R() * 0.3, ph: R() * 6, rx: R() * 6 }; if (d.r < 4.5) continue; if (!moonFree(d.r, d.y, 0, 1) && false) continue; if (!ringClear(d.r, d.y, 1.3 + d.s * 2)) continue; rubData.push(d); }
   rub.count = rubData.length;
   world.add(rub); withOutline(rub, 1.8, 0.25);
   anim.push((t) => { rubData.forEach((d, i) => { const a = d.a + t * d.sp * 0.25; dummy.position.set(Math.cos(a) * d.r, d.y + Math.sin(t * d.sp * 2 + d.ph) * 0.35, Math.sin(a) * d.r); dummy.rotation.set(d.rx + t * d.sp, d.rx * 2 + t * d.sp * 0.7, 0); dummy.scale.setScalar(d.s); dummy.updateMatrix(); rub.setMatrixAt(i, dummy.matrix); }); rub.instanceMatrix.needsUpdate = true; });
